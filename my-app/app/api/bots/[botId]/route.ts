@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { strategySpec } from "@/lib/workflow/strategy";
 import { alertUrl } from "@/lib/runner/hosting";
 
-function decorateBot<T extends { id: string; strategy: unknown }>(b: T, origin: string) {
+function decorateBot<T extends { id: string; hookNonce: string; strategy: unknown }>(b: T, origin: string) {
   const spec = strategySpec.safeParse(b.strategy);
   // An alert bot's URL is stable from the moment its strategy is saved, so it
   // can be pasted into TradingView before the bot is switched on.
-  return { ...b, webhookUrl: spec.success && spec.data.source === "webhook" ? alertUrl(b.id, origin) : null };
+  return { ...b, webhookUrl: spec.success && spec.data.source === "webhook" ? alertUrl(b, origin) : null };
 }
 
 export async function GET(

@@ -8,11 +8,11 @@ export function publicOrigin(fallback?: string): string | null {
 }
 
 /** The URL a TradingView alert posts to for an alert-driven bot. */
-export function alertUrl(botId: string, fallbackOrigin?: string): string | null {
+export function alertUrl(bot: { id: string; hookNonce: string }, fallbackOrigin?: string): string | null {
   const origin = publicOrigin(fallbackOrigin);
   if (!origin) return null;
   try {
-    return `${origin}/api/hooks/${botId}/${botHookToken(botId)}`;
+    return `${origin}/api/hooks/${bot.id}/${botHookToken(bot.id, bot.hookNonce)}`;
   } catch {
     // BOT_SECRET is not set: /api/health reports it as missing.
     return null;

@@ -17,8 +17,8 @@ import { strategySpec, type StrategySpec } from "./strategy";
 type Cfg = Record<string, unknown>;
 type MinimalNode = { id: string; type?: string; data?: { type?: string; config?: Cfg } };
 
-const PLACE_ORDER = { integration: "zlabs-polymarket", action: "place-order" };
-const READ_SIGNAL = { integration: "zlabs-polymarket", action: "read-signal" };
+const PLACE_ORDER = { integration: "polytrade", action: "place-order" };
+const READ_SIGNAL = { integration: "polytrade", action: "read-signal" };
 
 function isBlock(n: MinimalNode, integration: string, action: string): boolean {
   const c = n.data?.config ?? {};
@@ -92,7 +92,7 @@ export function canvasFromStrategy(spec: StrategySpec): {
       description: spec.mode === "live" ? "Real money · signed order from your wallet" : "Practice · simulated fill",
       status: "idle",
       config: {
-        integrationType: "zlabs-polymarket",
+        integrationType: "polytrade",
         actionType: "place-order",
         asset: spec.asset,
         timeframe: spec.timeframe,
@@ -122,7 +122,7 @@ export function canvasFromStrategy(spec: StrategySpec): {
       description: "Resolves the live market and evaluates the rule.",
       status: "idle",
       config: {
-        integrationType: "zlabs-polymarket",
+        integrationType: "polytrade",
         actionType: "read-signal",
         asset: spec.asset,
         timeframe: spec.timeframe,

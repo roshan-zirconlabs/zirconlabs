@@ -40,6 +40,8 @@ model WalletWithdrawal {
   amountUsd   Decimal  @db.Decimal(12, 6)
   status      String   @default("SUBMITTING")
   txHash      String?
+  /// Polymarket relayer id, to trace a withdrawal submitted without a hash yet.
+  relayTxId   String?
   error       String?  @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -148,6 +150,11 @@ model Bot {
   /// Last market window the PolyTrade runner claimed for this bot, so one
   /// window is evaluated once however many ticks arrive.
   lastEvaluatedWindow Int?
+  /// When the bot was last switched on. Plan limits keep the earliest-started
+  /// bots running and pause the rest.
+  activatedAt         DateTime?
+  /// Part of the alert URL secret. Regenerating it revokes a leaked URL.
+  hookNonce           String    @default(cuid())
 
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   trades Trade[]
@@ -280,7 +287,10 @@ model Payment {
   amountUnits String
   status      PaymentStatus @default(PENDING)
   expiresAt   DateTime
-  txHash      String?       @unique
+  txHash      String?
+  /// Position of the Transfer in its transaction, so one transaction can
+  /// pay more than one invoice (an exchange batch payout, say).
+  logIndex    Int?
   token       String?
   fromAddress String?
   blockNumber Int?
@@ -289,6 +299,7 @@ model Payment {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([txHash, logIndex])
   @@index([status, amountUnits])
   @@index([userId, createdAt])
 }
@@ -299,10 +310,29 @@ enum PaymentStatus {
   EXPIRED
 }
 
+/// A stablecoin transfer to the treasury that matched no invoice (a wrong
+/// amount, an exchange fee deducted, a late payment). Kept so support can
+/// find and refund it: no received dollar goes unrecorded.
+model UnmatchedTransfer {
+  id          String   @id @default(cuid())
+  txHash      String
+  logIndex    Int
+  token       String
+  fromAddress String
+  amountUnits String
+  blockNumber Int
+  blockTime   DateTime
+  createdAt   DateTime @default(now())
+
+  @@unique([txHash, logIndex])
+}
+
 /// Last Polygon block scanned for payments.
 model ChainCursor {
-  id    String @id
-  block Int
+  id        String    @id
+  block     Int
+  /// Last scan, so on-demand checks cannot hammer the RPC.
+  scannedAt DateTime?
 }
 
 enum Plan {

@@ -45,8 +45,11 @@ export async function PATCH(req: NextRequest) {
   const existing = await prisma.polymarketManagedAccount.findUnique({ where: { userId: session.user.id } });
   if (!existing) return NextResponse.json({ error: "Create your trading account first." }, { status: 404 });
   if (parsed.data.liveEnabled === true && !liveExecutionConfigured()) return NextResponse.json({ error: "Live trading is not enabled on this deployment yet." }, { status: 409 });
-  if (parsed.data.liveEnabled === true && existing.status !== "ACTIVE") return NextResponse.json({ error: "Your account must be active before live trading can be enabled." }, { status: 409 });
-  const account = await prisma.polymarketManagedAccount.update({ where: { userId: session.user.id }, data: parsed.data });
+  // Turning live trading back on also lifts a pause the user set themselves.
+  const resume = parsed.data.liveEnabled === true && existing.status === "PAUSED";
+  if (parsed.data.liveEnabled === true && !resume && existing.status !== "ACTIVE") return NextResponse.json({ error: "Your account must be active before live trading can be enabled." }, { status: 409 });
+  const data = resume ? { ...parsed.data, status: "ACTIVE" } : parsed.data;
+  const account = await prisma.polymarketManagedAccount.update({ where: { userId: session.user.id }, data });
   return NextResponse.json({ account: view(account) });
 }
 

@@ -1,5 +1,5 @@
 import { fetchMarket, MarketError, type MarketChoice } from "../polymarket-markets";
-import { TIMEFRAME_DURATION } from "../market-data";
+import { windowStart } from "../runner/schedule";
 import type { StrategySpec } from "./strategy";
 
 /**
@@ -9,38 +9,15 @@ import type { StrategySpec } from "./strategy";
  * never assumed to exist.
  */
 
-const ET = "America/New_York";
-
-const LONG_NAME: Record<StrategySpec["asset"], string> = { BTC: "bitcoin", ETH: "ethereum" };
 const SHORT_NAME: Record<StrategySpec["asset"], string> = { BTC: "btc", ETH: "eth" };
 
-function etParts(startTs: number) {
-  const d = new Date(startTs * 1000);
-  const month = d.toLocaleString("en-US", { timeZone: ET, month: "long" }).toLowerCase();
-  const day = d.toLocaleString("en-US", { timeZone: ET, day: "numeric" });
-  const year = d.toLocaleString("en-US", { timeZone: ET, year: "numeric" });
-  const hour = parseInt(d.toLocaleString("en-US", { timeZone: ET, hour: "numeric", hour12: false }), 10);
-  const hourStr = hour === 0 ? "12am" : hour === 12 ? "12pm" : hour < 12 ? `${hour}am` : `${hour - 12}pm`;
-  return { month, day, year, hourStr };
-}
-
-/** Candidate slugs for the window containing `nowSec`, most likely first. */
+/**
+ * The slug of the market for the window containing `nowSec`. Only the current
+ * window: falling back to the previous one could buy into a market that has
+ * already ended but still briefly accepts orders.
+ */
 export function candidateSlugs(spec: Pick<StrategySpec, "asset" | "timeframe">, nowSec: number): string[] {
-  const duration = TIMEFRAME_DURATION[spec.timeframe];
-  const start = Math.floor(nowSec / duration) * duration;
-  const short = SHORT_NAME[spec.asset];
-  const long = LONG_NAME[spec.asset];
-
-  if (spec.timeframe === "15m" || spec.timeframe === "4h") {
-    // Epoch-keyed markets: also try the previous window, which is still the
-    // live one for a few seconds around the boundary.
-    return [`${short}-updown-${spec.timeframe}-${start}`, `${short}-updown-${spec.timeframe}-${start - duration}`];
-  }
-  const { month, day, year, hourStr } = etParts(start);
-  if (spec.timeframe === "1h") {
-    return [`${long}-up-or-down-${month}-${day}-${year}-${hourStr}-et`, `${long}-up-or-down-${month}-${day}-${hourStr}-et`];
-  }
-  return [`${long}-up-or-down-on-${month}-${day}-${year}`, `${long}-up-or-down-on-${month}-${day}`];
+  return [`${SHORT_NAME[spec.asset]}-updown-${spec.timeframe}-${windowStart(spec.timeframe, nowSec)}`];
 }
 
 export type ResolvedMarket = {
@@ -74,6 +51,7 @@ export async function resolveActiveMarket(
       continue;
     }
     if (!market.tradable) { failures.push(`${slug}: not accepting orders`); continue; }
+    if (market.endsAt !== null && market.endsAt <= nowSec) { failures.push(`${slug}: already ended`); continue; }
     const up = pickOutcome(market, ["up", "yes"]);
     const down = pickOutcome(market, ["down", "no"]);
     if (!up || !down || up.assetId === down.assetId) {

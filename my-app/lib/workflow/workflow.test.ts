@@ -11,12 +11,13 @@ function spec(overrides: Partial<StrategySpec> = {}): StrategySpec {
 }
 const candle = (close: number, ts = 0): Candle => ({ ts, open: close, high: close, low: close, close });
 
-test("an alert URL secret authorises only its own bot", () => {
-  const a = botHookToken("botaaa");
-  assert.equal(verifyBotHookToken("botaaa", a), true);
-  assert.equal(verifyBotHookToken("botbbb", a), false, "a secret re-pointed at another bot must not verify");
-  assert.equal(verifyBotHookToken("botaaa", "0".repeat(40)), false);
-  assert.equal(verifyBotHookToken("botaaa", undefined), false);
+test("an alert URL secret authorises only its own bot, and a new nonce revokes it", () => {
+  const a = botHookToken("botaaa", "nonce1");
+  assert.equal(verifyBotHookToken("botaaa", "nonce1", a), true);
+  assert.equal(verifyBotHookToken("botbbb", "nonce1", a), false, "a secret re-pointed at another bot must not verify");
+  assert.equal(verifyBotHookToken("botaaa", "nonce2", a), false, "regenerating the nonce revokes the old URL");
+  assert.equal(verifyBotHookToken("botaaa", "nonce1", "0".repeat(40)), false);
+  assert.equal(verifyBotHookToken("botaaa", "nonce1", undefined), false);
 });
 
 test("rules that cannot decide return no direction instead of guessing", () => {
@@ -59,8 +60,11 @@ test("candidate slugs match Polymarket's per-asset naming", () => {
   const ts = 1789465500;
   assert.deepEqual(candidateSlugs({ asset: "BTC", timeframe: "15m" }, ts)[0], `btc-updown-15m-${ts}`);
   assert.deepEqual(candidateSlugs({ asset: "ETH", timeframe: "15m" }, ts)[0], `eth-updown-15m-${ts}`);
-  assert.match(candidateSlugs({ asset: "ETH", timeframe: "1d" }, ts)[0], /^ethereum-up-or-down-on-/);
-  assert.match(candidateSlugs({ asset: "BTC", timeframe: "1h" }, ts)[0], /^bitcoin-up-or-down-.*-et$/);
+  // Hourly markets are UTC-aligned; 4h and 1d follow US Eastern (checked live 2026-11-28).
+  const at = Date.parse("2026-11-28T07:46:00Z") / 1000;
+  assert.equal(candidateSlugs({ asset: "BTC", timeframe: "1h" }, at)[0], "btc-updown-1h-1795849200");
+  assert.equal(candidateSlugs({ asset: "BTC", timeframe: "4h" }, at)[0], "btc-updown-4h-1795842000");
+  assert.equal(candidateSlugs({ asset: "ETH", timeframe: "1d" }, at)[0], "eth-updown-1d-1795798800");
 });
 
 test("an alert's wording maps to a direction, and ambiguity never trades", () => {

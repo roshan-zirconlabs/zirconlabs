@@ -100,8 +100,8 @@ export const TRIGGERS: TriggerDef[] = [
 export const ACTIONS: ActionDef[] = [
   // ── Polymarket ──────────────────────────────────────────────────────────
   {
-    id: "zlabs-polymarket/read-signal",
-    integrationType: "zlabs-polymarket",
+    id: "polytrade/read-signal",
+    integrationType: "polytrade",
     actionType: "read-signal",
     label: "Read signal",
     description:
@@ -135,8 +135,8 @@ export const ACTIONS: ActionDef[] = [
     ],
   },
   {
-    id: "zlabs-polymarket/place-order",
-    integrationType: "zlabs-polymarket",
+    id: "polytrade/place-order",
+    integrationType: "polytrade",
     actionType: "place-order",
     label: "Place order",
     description:

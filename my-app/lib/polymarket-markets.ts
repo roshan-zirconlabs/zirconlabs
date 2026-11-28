@@ -11,6 +11,7 @@ const marketSchema = z.object({
   outcomes: stringArray, clobTokenIds: stringArray,
   active: z.boolean(), closed: z.boolean(), acceptingOrders: z.boolean().optional(),
   enableOrderBook: z.boolean().optional(), archived: z.boolean().optional(),
+  endDate: z.string().optional(),
 });
 
 export class MarketError extends Error {
@@ -18,6 +19,8 @@ export class MarketError extends Error {
 }
 export type MarketChoice = {
   slug: string; question: string; conditionId: string; tradable: boolean;
+  /** Unix seconds the market stops trading, when Gamma reports it. */
+  endsAt: number | null;
   outcomes: { label: string; assetId: string }[];
 };
 
@@ -27,7 +30,7 @@ export function parseMarket(raw: unknown): MarketChoice {
   if (!parsed.success) throw new MarketError("Polymarket returned incomplete market details. Try another market or refresh.", 502);
   const m = parsed.data;
   if (m.outcomes.length !== m.clobTokenIds.length || new Set(m.outcomes.map(o => o.toLowerCase())).size !== m.outcomes.length || new Set(m.clobTokenIds).size !== m.clobTokenIds.length || m.clobTokenIds.some(t => !/^[0-9]+$/.test(t))) throw new MarketError("Market outcomes could not be matched reliably. Refresh before trading.", 502);
-  return { slug: m.slug, question: m.question, conditionId: m.conditionId, tradable: m.active && !m.closed && !m.archived && m.acceptingOrders === true && m.enableOrderBook === true, outcomes: m.outcomes.map((label, i) => ({ label, assetId: m.clobTokenIds[i] })) };
+  return { slug: m.slug, question: m.question, conditionId: m.conditionId, tradable: m.active && !m.closed && !m.archived && m.acceptingOrders === true && m.enableOrderBook === true, endsAt: m.endDate && Number.isFinite(Date.parse(m.endDate)) ? Math.floor(Date.parse(m.endDate) / 1000) : null, outcomes: m.outcomes.map((label, i) => ({ label, assetId: m.clobTokenIds[i] })) };
 }
 
 async function readJson(url: string, fetcher: typeof fetch) {

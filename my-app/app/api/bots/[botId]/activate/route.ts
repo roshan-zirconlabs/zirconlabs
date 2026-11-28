@@ -21,25 +21,36 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ bot
     return NextResponse.json({ error: "Save a strategy first (guided setup, or a Place order block in the visual editor)." }, { status: 409 });
   }
 
-  // A plan caps how many bots run at once.
-  if (body.active && bot.status !== "ACTIVE") {
-    const [sub, running] = await Promise.all([
-      prisma.subscription.findUnique({ where: { userId: session.user.id } }),
-      prisma.bot.count({ where: { userId: session.user.id, status: "ACTIVE" } }),
-    ]);
-    const plan = effectivePlan(sub);
-    const limit = PLANS[plan].activeBots;
-    if (running >= limit) {
-      return NextResponse.json({
-        error: `Your ${PLANS[plan].name} plan runs ${limit} bot${limit === 1 ? "" : "s"} at a time. Pause one, or upgrade on the Plans page.`,
-        code: "PLAN_LIMIT",
-      }, { status: 403 });
+  // A plan caps how many bots run at once. The count and the switch happen
+  // under one per-user lock, so parallel requests cannot slip past the cap.
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`activate:${session.user.id}`}))`;
+    const current = await tx.bot.findUniqueOrThrow({ where: { id: bot.id } });
+    if (body.active && current.status !== "ACTIVE") {
+      const [sub, running] = await Promise.all([
+        tx.subscription.findUnique({ where: { userId: session.user.id } }),
+        tx.bot.count({ where: { userId: session.user.id, status: "ACTIVE" } }),
+      ]);
+      const plan = effectivePlan(sub);
+      const limit = PLANS[plan].activeBots;
+      if (running >= limit) return { limit, planName: PLANS[plan].name };
     }
+    return tx.bot.update({
+      where: { id: bot.id },
+      data: body.active
+        ? { status: "ACTIVE", ...(current.status === "ACTIVE" ? {} : { activatedAt: new Date() }) }
+        : { status: "INACTIVE" },
+    });
+  });
+  if ("limit" in updated) {
+    return NextResponse.json({
+      error: `Your ${updated.planName} plan runs ${updated.limit} bot${updated.limit === 1 ? "" : "s"} at a time. Pause one, or upgrade on the Plans page.`,
+      code: "PLAN_LIMIT",
+    }, { status: 403 });
   }
 
-  const updated = await prisma.bot.update({ where: { id: bot.id }, data: { status: body.active ? "ACTIVE" : "INACTIVE" } });
   return NextResponse.json({
     ...updated,
-    webhookUrl: spec.success && spec.data.source === "webhook" ? alertUrl(bot.id, req.nextUrl.origin) : null,
+    webhookUrl: spec.success && spec.data.source === "webhook" ? alertUrl(updated, req.nextUrl.origin) : null,
   });
 }

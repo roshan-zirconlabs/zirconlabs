@@ -13,7 +13,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   if (!session?.user.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const bot = await prisma.bot.findFirst({
     where: { id: (await params).botId, userId: session.user.id },
-    select: { id: true, name: true, status: true, strategy: true },
+    select: { id: true, name: true, status: true, strategy: true, hookNonce: true },
   });
   if (!bot) return NextResponse.json({ error: "Bot not found" }, { status: 404 });
   const spec = strategySpec.safeParse(bot.strategy);
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     bot: { id: bot.id, name: bot.name, status: bot.status },
     strategy: spec.success ? spec.data : null,
     summary: spec.success ? describeStrategy(spec.data) : null,
-    alertUrl: spec.success && spec.data.source === "webhook" ? alertUrl(bot.id, req.nextUrl.origin) : null,
+    alertUrl: spec.success && spec.data.source === "webhook" ? alertUrl(bot, req.nextUrl.origin) : null,
   }, { headers });
 }
 
@@ -57,8 +57,14 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   const graph = canvasFromStrategy(spec);
   await prisma.bot.update({
     where: { id: bot.id },
-    data: { strategy: spec, workflow: JSON.parse(JSON.stringify(graph)), ...(name ? { name } : {}) },
+    // A changed strategy starts fresh: the window guard is keyed on market
+    // windows, and the next window is the new strategy's first.
+    data: { strategy: spec, workflow: JSON.parse(JSON.stringify(graph)), lastEvaluatedWindow: null, ...(name ? { name } : {}) },
   });
 
-  return NextResponse.json({ ok: true, strategy: spec, summary: describeStrategy(spec), nodes: graph.nodes.length, republished: bot.status === "ACTIVE" }, { headers });
+  return NextResponse.json({
+    ok: true, strategy: spec, summary: describeStrategy(spec), nodes: graph.nodes.length, republished: bot.status === "ACTIVE",
+    // Returned on save so the alert URL shows up without a reload.
+    alertUrl: spec.source === "webhook" ? alertUrl(bot, req.nextUrl.origin) : null,
+  }, { headers });
 }

@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { OrderSide, OrderType, type SecureClient } from "@polymarket/client";
 import { prisma } from "@/lib/prisma";
-import { evaluateRule, directionFromAlert } from "@/lib/workflow/strategy";
+import { directionFromAlert } from "@/lib/workflow/strategy";
 import { resolveActiveMarket } from "@/lib/workflow/active-market";
-import { fetchFreshCandles, CandleError } from "@/lib/workflow/candles";
+import { CandleError } from "@/lib/workflow/candles";
 import { MarketError } from "@/lib/polymarket-markets";
 import { CRYPTO_TAKER_FEE_RATE, simulateBuy } from "@/lib/paper-fill";
 import { liveExecutionConfigured } from "@/lib/polymarket/managed-account";
@@ -13,10 +14,12 @@ import { tradingDepositWallet } from "@/lib/polymarket/account";
 import { reserveOrder } from "@/lib/polymarket/reserve-order";
 import { assertOrderRegionAllowed, RegionBlockedError } from "@/lib/polymarket/geoblock";
 import { parseStrategy, StrategyMissingError, windowIndex, windowRequestId } from "./decide";
+import { withinPlan } from "@/lib/billing/limits";
 
 /**
- * Rule-driven runs carry the decision step's direction and are re-checked
- * against it. Alert-driven runs carry only the alert's wording: PolyTrade
+ * Rule-driven runs carry the decision the runner just made (lib/runner/run.ts
+ * is the only caller); it is not re-fetched, so a flaky candle provider cannot
+ * contradict it a second later. Alert-driven runs carry only the alert's wording: PolyTrade
  * resolves the open market and derives the window's request id itself, so the
  * caller cannot choose which market or how often to trade.
  */
@@ -26,6 +29,7 @@ export const executeInput = z.union([
     direction: z.enum(["UP", "DOWN"]),
     marketSlug: z.string().trim().min(1).max(240),
     requestId: z.uuid(),
+    reason: z.string().max(500).optional(),
   }),
   z.object({
     source: z.literal("alert"),
@@ -49,6 +53,16 @@ async function readBook(assetId: string) {
     throw new MarketError("The order book could not be verified for this outcome.", 502);
   }
   return parsed.data;
+}
+
+/** Polymarket order calls are cut off well inside the 60-second function limit. */
+const ORDER_TIMEOUT_MS = 25_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Polymarket did not answer in time; the order's outcome is unknown.")), ms);
+    promise.then(v => { clearTimeout(timer); resolve(v); }, e => { clearTimeout(timer); reject(e); });
+  });
 }
 
 const ok = (body: Record<string, unknown>, status = 200): ExecuteResult => ({ status, body });
@@ -85,6 +99,7 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
     if (seen) return ok({ ok: true, duplicate: true, tradeId: seen.id, status: seen.status, message: "This window was already executed." });
   }
 
+  let reservedOrder = false;
   try {
     const resolved = await resolveActiveMarket(spec, nowSec);
 
@@ -113,13 +128,8 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
       if (resolved.slug !== input.marketSlug) {
         return fail("The market rotated between the signal and the order. Nothing was executed.", 409);
       }
-      const candles = await fetchFreshCandles(spec, Math.max(spec.slowPeriod + 2, 50), nowSec);
-      const decision = evaluateRule(spec, candles);
-      if (decision.direction !== input.direction) {
-        return fail("The strategy no longer implies that direction. Nothing was executed.", 409, { reason: decision.reason });
-      }
       direction = input.direction;
-      reason = decision.reason;
+      reason = input.reason ?? "Rule signal.";
       requestId = input.requestId;
     }
 
@@ -134,11 +144,20 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
       if (fill.shares + 1e-8 < book.min_order_size) {
         return fail(`This market's minimum order is ${book.min_order_size} shares; a $${spec.stakeUsd} stake buys only ${fill.shares.toFixed(2)}. Nothing was recorded.`, 409);
       }
-      const trade = await prisma.trade.create({ data: {
-        userId: bot.userId, botId: bot.id, signal: "BUY", side: "BUY", direction,
-        marketSlug: resolved.slug, tokenId: outcome.assetId, ...fill,
-        status: "FILLED", executedAt: new Date(), paper: true, requestId,
-      } });
+      let trade;
+      try {
+        trade = await prisma.trade.create({ data: {
+          userId: bot.userId, botId: bot.id, signal: "BUY", side: "BUY", direction,
+          marketSlug: resolved.slug, tokenId: outcome.assetId, ...fill,
+          status: "FILLED", executedAt: new Date(), paper: true, requestId,
+        } });
+      } catch (error) {
+        // Two alerts raced into the same window: the second is a duplicate.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          return ok({ ok: true, duplicate: true, message: "This market window was already traded." });
+        }
+        throw error;
+      }
       return ok({
         ok: true, paper: true, tradeId: trade.id, marketSlug: resolved.slug, direction,
         ...fill, reason,
@@ -148,6 +167,9 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
 
     // ── Live ────────────────────────────────────────────────────────────────
     if (!liveExecutionConfigured()) return fail("Live trading is not enabled on this deployment.", 503);
+    if (!(await withinPlan(bot.id, bot.userId))) {
+      return fail("This bot is over your plan's running-bot limit, so it did not trade. Renew your plan or pause another bot.", 409, { code: "PLAN_LIMIT" });
+    }
     // Polymarket only lets new positions open from allowed regions. Checking
     // this server's own region first turns a silent rejection into a clear one.
     await assertOrderRegionAllowed();
@@ -158,6 +180,8 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
     const depositWallet = await tradingDepositWallet(account);
     const readiness = await readAccountReadiness(depositWallet);
     if (!readiness.approvals.isFullyApproved) return fail("The trading account still needs Polymarket approvals.", 409);
+    // maxSpend below caps the all-in cost (fees included) at the stake, so the
+    // stake is exactly what must be available and what the daily limit counts.
     if (Number(readiness.balance) < spec.stakeUsd) return fail("The trading balance is below the stake for this run.", 409);
 
     const orderRequest = { marketSlug: resolved.slug, outcome: outcome.label, amountUsd: spec.stakeUsd, maxPrice: spec.maxPrice, requestId, confirm: true as const };
@@ -166,13 +190,15 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
       return ok({ ok: true, duplicate: true, status: reserved.attempt.status, message: "This window is already being executed." }, 202);
     }
 
+    reservedOrder = true;
+
     let response: Awaited<ReturnType<SecureClient["placeMarketOrder"]>>;
     try {
       const client = await createManagedPolymarketClient(account.providerWalletId);
-      response = await client.placeMarketOrder({
-        assetId: outcome.assetId, amount: spec.stakeUsd, maxPrice: spec.maxPrice,
+      response = await withTimeout(client.placeMarketOrder({
+        assetId: outcome.assetId, amount: spec.stakeUsd, maxSpend: spec.stakeUsd, maxPrice: spec.maxPrice,
         side: OrderSide.BUY, orderType: OrderType.FOK,
-      });
+      }), ORDER_TIMEOUT_MS);
     } catch (error) {
       // The order may or may not have reached Polymarket: record that honestly
       // instead of leaving the reservation in SUBMITTING, and never retry.
@@ -192,19 +218,27 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
     // "delayed" means the market queues matching: it may still fill, so it is
     // recorded as pending rather than as a trade that did not happen.
     const queued = response.status === "delayed";
-    const trade = await prisma.trade.create({ data: {
-      userId: bot.userId, botId: bot.id, signal: "BUY", side: "BUY", direction,
-      marketSlug: resolved.slug, tokenId: outcome.assetId,
-      amount: filled ? spent : queued ? spec.stakeUsd : 0,
-      shares: filled ? shares : queued ? null : 0,
-      price: filled ? spent / shares : queued ? spec.maxPrice : 0,
-      status: filled ? "FILLED" : queued ? "PENDING" : "CANCELLED", orderId: response.orderId, executedAt: new Date(), paper: false,
-      requestId,
-    } });
+    // The receipt is saved first: if the trade record below fails, the order
+    // is still on file with its id rather than lost.
     await prisma.polymarketOrderAttempt.update({
       where: { id: reserved.attempt.id },
-      data: { status: filled || queued ? "ACCEPTED" : "REJECTED", orderId: response.orderId, receipt: { ok: true, orderId: response.orderId, status: response.status, tradeIds: response.tradeIds, transactionsHashes: response.transactionsHashes } },
+      data: { status: filled || queued ? "ACCEPTED" : "REJECTED", orderId: response.orderId, receipt: { ok: true, orderId: response.orderId, status: response.status, tradeIds: response.tradeIds, transactionsHashes: response.transactionsHashes, spent, shares } },
     });
+    let trade;
+    try {
+      trade = await prisma.trade.create({ data: {
+        userId: bot.userId, botId: bot.id, signal: "BUY", side: "BUY", direction,
+        marketSlug: resolved.slug, tokenId: outcome.assetId,
+        amount: filled ? spent : queued ? spec.stakeUsd : 0,
+        shares: filled ? shares : queued ? null : 0,
+        price: filled ? spent / shares : queued ? spec.maxPrice : 0,
+        status: filled ? "FILLED" : queued ? "PENDING" : "CANCELLED", orderId: response.orderId, executedAt: new Date(), paper: false,
+        requestId,
+      } });
+    } catch {
+      return ok({ ok: true, paper: false, orderId: response.orderId, status: response.status, marketSlug: resolved.slug, direction, reason, amount: spent, shares,
+        message: "The order went through on Polymarket; its record here will be completed from the saved receipt." }, 202);
+    }
     if (queued) {
       return ok({ ok: true, paper: false, queued: true, tradeId: trade.id, orderId: response.orderId, status: response.status, message: "Polymarket queued this order; it may still fill." }, 202);
     }
@@ -215,10 +249,15 @@ export async function executeTrade(botId: string, input: ExecuteInput, nowSec = 
     });
   } catch (error) {
     if (error instanceof RegionBlockedError) return fail(error.message, 503, { code: "REGION_BLOCKED" });
+    const known = error instanceof MarketError || error instanceof CandleError;
     const status = error instanceof MarketError ? error.status : error instanceof CandleError ? 503 : 502;
-    const message = error instanceof MarketError || error instanceof CandleError
-      ? error.message
-      : "The order step failed. If a live order may have reached Polymarket it is recorded as unresolved; it was not retried.";
-    return fail(message, status);
+    const message = known
+      ? (error as Error).message
+      : reservedOrder
+        ? "The order step failed. If a live order may have reached Polymarket it is recorded as unresolved; it was not retried."
+        : "The bot could not reach market data. No order was placed.";
+    // Before an order is reserved nothing has happened, so the runner may try
+    // this window again on its next tick.
+    return fail(message, status, reservedOrder ? {} : { retryable: true });
   }
 }

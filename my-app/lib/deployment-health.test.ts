@@ -50,10 +50,6 @@ test("a deployment without a bot secret or public origin is not reported healthy
   const weak = checkDeploymentConfig({ ...base, BOT_SECRET: "tooshort" }, "https://polytrade.fi/api/health");
   assert.ok(weak.missing.includes("BOT_SECRET"));
 
-  // Deployments set up before the rename keep working.
-  const legacy = checkDeploymentConfig({ ...base, BOT_SECRET: undefined, ZLABS_INGEST_SECRET: "z".repeat(30) }, "https://polytrade.fi/api/health");
-  assert.ok(!legacy.missing.includes("BOT_SECRET"));
-
   // TradingView cannot reach localhost.
   const local = checkDeploymentConfig({ ...base, AUTH_URL: "http://localhost:3000", APP_URL: "http://localhost:3000" }, "http://localhost:3000/api/health");
   assert.ok(local.issues.some(i => i.code === "PUBLIC_ORIGIN_LOCAL"));

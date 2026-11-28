@@ -22,7 +22,11 @@ async function resolvedConditionIds(conditionIds: string[]): Promise<Set<string>
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       const market = Array.isArray(data) ? data[0] : null;
-      if (market && market.closed === true) settled.add(id);
+      // Closed is not resolved: only a market whose outcome prices settled to
+      // 1 and 0 can be redeemed.
+      const prices: unknown = typeof market?.outcomePrices === "string" ? JSON.parse(market.outcomePrices) : market?.outcomePrices;
+      const resolved = Array.isArray(prices) && prices.some(p => Number(p) >= 0.99);
+      if (market && market.closed === true && resolved) settled.add(id);
     } catch { /* An unreadable market is simply not offered for redemption. */ }
   }));
   return settled;
@@ -32,12 +36,15 @@ async function resolvedConditionIds(conditionIds: string[]): Promise<Set<string>
 export async function GET() {
   const session = await auth();
   if (!session?.user.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const account = await prisma.polymarketManagedAccount.findUnique({
-    where: { userId: session.user.id }, select: { walletAddress: true },
-  });
+  const account = await prisma.polymarketManagedAccount.findUnique({ where: { userId: session.user.id } });
   if (!account) return NextResponse.json({ positions: [], redeemable: [] }, { headers });
 
-  const positions = await getCurrentPositions(account.walletAddress);
+  // Positions live in the Deposit Wallet, the account that trades.
+  let holder: string;
+  try { holder = await tradingDepositWallet(account); } catch {
+    return NextResponse.json({ error: "Your trading wallet could not be read right now. Retry shortly." }, { status: 502, headers });
+  }
+  const positions = await getCurrentPositions(holder);
   if (positions === null) {
     return NextResponse.json({ error: "Polymarket positions are temporarily unavailable. Retry shortly." }, { status: 502, headers });
   }

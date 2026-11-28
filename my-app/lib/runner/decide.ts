@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { strategySpec, evaluateRule, type StrategySpec } from "@/lib/workflow/strategy";
 import { resolveActiveMarket } from "@/lib/workflow/active-market";
 import { fetchFreshCandles } from "@/lib/workflow/candles";
-import { TIMEFRAME_DURATION } from "@/lib/market-data";
+import { windowStart } from "./schedule";
 
 /** A stable UUID for one bot/market/window, so a repeated tick or alert cannot double-spend. */
 export function windowRequestId(botId: string, slug: string, window: number): string {
@@ -11,8 +11,9 @@ export function windowRequestId(botId: string, slug: string, window: number): st
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+/** Identifies the market window: its unix start, aligned the way Polymarket aligns it. */
 export function windowIndex(spec: Pick<StrategySpec, "timeframe">, nowSec: number): number {
-  return Math.floor(nowSec / TIMEFRAME_DURATION[spec.timeframe]);
+  return windowStart(spec.timeframe, nowSec);
 }
 
 export type Decision =

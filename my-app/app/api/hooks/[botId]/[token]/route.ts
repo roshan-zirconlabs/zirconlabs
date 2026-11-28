@@ -11,10 +11,9 @@ const headers = { "Cache-Control": "no-store" };
 /** A bot's public alert URL, for TradingView or any other signal source. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ botId: string; token: string }> }) {
   const { botId, token } = await params;
-  if (!verifyBotHookToken(botId, token)) return NextResponse.json({ error: "Unknown alert URL." }, { status: 404, headers });
-
-  const bot = await prisma.bot.findUnique({ where: { id: botId }, select: { status: true } });
-  if (!bot) return NextResponse.json({ error: "Unknown alert URL." }, { status: 404, headers });
+  if (!/^[a-z0-9]{1,64}$/i.test(botId)) return NextResponse.json({ error: "Unknown alert URL." }, { status: 404, headers });
+  const bot = await prisma.bot.findUnique({ where: { id: botId }, select: { status: true, hookNonce: true } });
+  if (!bot || !verifyBotHookToken(botId, bot.hookNonce, token)) return NextResponse.json({ error: "Unknown alert URL." }, { status: 404, headers });
   if (bot.status !== "ACTIVE") return NextResponse.json({ error: "This bot is paused. Activate it to act on alerts." }, { status: 409, headers });
 
   const raw = (await req.text().catch(() => "")).slice(0, 4000);
@@ -22,6 +21,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ bot
   if (!action) {
     return NextResponse.json({ error: 'The alert did not name a direction. Send "buy" or "sell", or JSON like {"action": "buy"}.' }, { status: 400, headers });
   }
-  const { result } = await runAlert(botId, action);
-  return NextResponse.json(result.body, { status: result.status, headers });
+  const { run, result } = await runAlert(botId, action);
+  // Whoever holds the URL learns only what happened, never order ids or fills.
+  const body = run.outcome === "FAILED"
+    ? { ok: false, error: run.reason }
+    : { ok: true, outcome: run.outcome, message: run.reason };
+  return NextResponse.json(body, { status: result.status, headers });
 }

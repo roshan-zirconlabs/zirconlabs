@@ -39,8 +39,8 @@ export async function provisionManagedWallet(userId: string, email?: string | nu
   if (!userId || !/^[a-zA-Z0-9_-]{1,64}$/.test(userId)) throw new ManagedWalletError("INVALID_USER", "Unable to provision a wallet for this account.", 400);
   const payload = await privy("/wallets", {
     method: "POST",
-    headers: { "privy-idempotency-key": `zircon-polymarket-${userId}` },
-    body: JSON.stringify({ chain_type: "ethereum", display_name: `Zircon trading · ${email || userId}`, external_id: `zircon_${userId}` }),
+    headers: { "privy-idempotency-key": `polytrade-wallet-${userId}` },
+    body: JSON.stringify({ chain_type: "ethereum", display_name: `PolyTrade trading · ${email || userId}`, external_id: `polytrade_${userId}` }),
   });
   const id = typeof payload.id === "string" ? payload.id : "";
   const address = typeof payload.address === "string" ? payload.address : "";

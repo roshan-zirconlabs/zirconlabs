@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Loader2, Sparkles } from "lucide-react";
 
 type Redeemable = { conditionId: string; title: string | null; size: number };
@@ -9,7 +9,7 @@ type Withdrawal = { id: string; destination: string; amountUsd: number; status: 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "That did not work. Try again.");
+  if (!res.ok) throw Object.assign(new Error(data.error || "That did not work. Try again."), { code: data.code });
   return data as T;
 }
 
@@ -21,6 +21,9 @@ export default function CashOut({ balance, onChanged }: { balance: number; onCha
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // One request id per withdrawal intent, so a retry after a timeout is
+  // recognised by the server instead of sent a second time.
+  const intent = useRef<{ key: string; id: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -49,6 +52,11 @@ export default function CashOut({ balance, onChanged }: { balance: number; onCha
     finally { setBusy(null); }
   }
 
+  function requestIdFor(key: string): string {
+    if (intent.current?.key !== key) intent.current = { key, id: crypto.randomUUID() };
+    return intent.current.id;
+  }
+
   async function withdraw() {
     const all = amount.trim() === "" || amount.trim().toLowerCase() === "all";
     const value = all ? "all" : Number(amount);
@@ -62,12 +70,16 @@ export default function CashOut({ balance, onChanged }: { balance: number; onCha
     try {
       const res = await call<{ message: string }>("/api/wallet/withdraw", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ destination: destination.trim(), amount: value, requestId: crypto.randomUUID(), confirm: true }),
+        body: JSON.stringify({ destination: destination.trim(), amount: value, requestId: requestIdFor(`${destination.trim()}|${String(value)}`), confirm: true }),
       });
+      intent.current = null;
       setNotice(res.message);
       setAmount(""); setDestination("");
       await load(); onChanged?.();
-    } catch (e) { setError(e instanceof Error ? e.message : "Withdrawal failed."); }
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      setError(code === "REAUTH_REQUIRED" ? "For your safety, sign out and sign in again, then withdraw within 15 minutes." : e instanceof Error ? e.message : "Withdrawal failed.");
+    }
     finally { setBusy(null); }
   }
 

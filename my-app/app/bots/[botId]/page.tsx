@@ -1,6 +1,8 @@
 "use client";
 
 import TradingViewChart from "@/components/charts/tradingview-chart";
+import EngineStatus from "@/components/bots/engine-status";
+import { nextDueAt } from "@/lib/runner/schedule";
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -22,6 +24,17 @@ type BotResponse = {
   strategy: { mode?: "paper" | "live"; source?: "schedule" | "webhook"; asset?: string; timeframe?: string } | null;
   _count?: { trades: number };
 };
+
+/** What triggers this bot, and when a scheduled bot next checks its market. */
+function scheduleLine(bot: { status: string; strategy: { source?: string; timeframe?: string } | null }): string {
+  const s = bot.strategy;
+  if (!s) return "No strategy yet — open Guided setup";
+  if (bot.status !== "ACTIVE") return "Paused — turn it on to start trading";
+  if (s.source === "webhook") return "Running · trades when your TradingView alert arrives";
+  const tf = (s.timeframe ?? "15m") as "15m" | "1h" | "4h" | "1d";
+  const next = new Date(nextDueAt(tf, Math.floor(Date.now() / 1000)) * 1000);
+  return `Running · next check ${next.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${tf === "1d" ? ` on ${next.toLocaleDateString()}` : ""}`;
+}
 
 export default function BotDetailPage({ params }: { params: Promise<{ botId: string }> }) {
   const { botId } = use(params);
@@ -99,8 +112,9 @@ export default function BotDetailPage({ params }: { params: Promise<{ botId: str
             </div>
             <h1 className="c-serif mt-3 break-words text-[clamp(2.25rem,5vw,3.75rem)] leading-none text-white">{bot.name}</h1>
             <p className="c-mono mt-2 truncate text-xs text-[var(--c-faint)]">
-              {isWebhookSourced ? "Runs when your alert arrives" : bot.strategy ? "Runs on its market schedule" : "No strategy yet"}
+              {scheduleLine(bot)}
             </p>
+            <div className="mt-3"><EngineStatus /></div>
           </div>
         </div>
 

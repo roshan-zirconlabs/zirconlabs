@@ -28,7 +28,7 @@ test("a webhook strategy drops the rule step but round-trips", () => {
 test("mode defaults to paper unless the block explicitly says live", () => {
   const nodes = [
     { id: "t", type: "trigger", data: { type: "trigger", config: { triggerType: "Schedule" } } },
-    { id: "o", type: "action", data: { type: "action", config: { integrationType: "zlabs-polymarket", actionType: "place-order", asset: "ETH", timeframe: "1h", rule: "momentum", stakeUsd: 10 } } },
+    { id: "o", type: "action", data: { type: "action", config: { integrationType: "polytrade", actionType: "place-order", asset: "ETH", timeframe: "1h", rule: "momentum", stakeUsd: 10 } } },
   ];
   assert.equal(strategyFromCanvas(nodes as never)?.mode, "paper");
 });
@@ -36,7 +36,7 @@ test("mode defaults to paper unless the block explicitly says live", () => {
 test("string number inputs from form fields are coerced", () => {
   const nodes = [
     { id: "t", type: "trigger", data: { type: "trigger", config: { triggerType: "Schedule" } } },
-    { id: "o", type: "action", data: { type: "action", config: { integrationType: "zlabs-polymarket", actionType: "place-order", asset: "BTC", timeframe: "15m", rule: "momentum", stakeUsd: "20", maxPrice: "0.9" } } },
+    { id: "o", type: "action", data: { type: "action", config: { integrationType: "polytrade", actionType: "place-order", asset: "BTC", timeframe: "15m", rule: "momentum", stakeUsd: "20", maxPrice: "0.9" } } },
   ];
   const recovered = strategyFromCanvas(nodes as never);
   assert.equal(recovered?.stakeUsd, 20);
@@ -54,7 +54,7 @@ test("a free-form graph with no place-order block is not a strategy", () => {
 test("an out-of-range stake makes the block invalid rather than silently clamped", () => {
   const nodes = [
     { id: "t", type: "trigger", data: { type: "trigger", config: { triggerType: "Schedule" } } },
-    { id: "o", type: "action", data: { type: "action", config: { integrationType: "zlabs-polymarket", actionType: "place-order", asset: "BTC", timeframe: "15m", rule: "momentum", stakeUsd: 999 } } },
+    { id: "o", type: "action", data: { type: "action", config: { integrationType: "polytrade", actionType: "place-order", asset: "BTC", timeframe: "15m", rule: "momentum", stakeUsd: 999 } } },
   ];
   assert.equal(strategyFromCanvas(nodes as never), null);
 });

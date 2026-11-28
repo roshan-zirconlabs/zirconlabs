@@ -18,6 +18,7 @@ import {
 import ActivationControl from "@/components/bots/activation-control";
 import BotAvatar from "@/components/bots/bot-avatar";
 import CreateBotDialog from "@/components/bots/create-bot-dialog";
+import EngineStatus from "@/components/bots/engine-status";
 import { BotStatusBadge, EmptyState, Notice, PageHeader, PageShell, StatTile, StatusBadge } from "@/components/ui/page";
 import Skeleton from "@/components/ui/skeleton";
 import { describeBot, useBots, useWalletSummary } from "@/hooks/useBots";
@@ -116,6 +117,7 @@ export default function DashboardPage() {
           </>
         }
       />
+      <div className="-mt-4 mb-8"><EngineStatus /></div>
 
       <section aria-label="Overview" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile label="Bots" icon={Bot} value={loading ? "—" : bots.length} hint={loading ? " " : `${running} running now`} />
