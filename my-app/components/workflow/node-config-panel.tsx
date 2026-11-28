@@ -138,7 +138,7 @@ export default function NodeConfigPanel() {
 
   if (!selected) {
     return (
-      <aside className="flex h-full w-80 shrink-0 flex-col border-l border-white/10 bg-[rgba(10,12,36,0.94)]">
+      <aside className="flex max-h-[45vh] w-full shrink-0 flex-col border-t border-white/10 md:h-full md:max-h-none md:w-80 md:border-l md:border-t-0 bg-[rgba(10,12,36,0.94)]">
         <div className="border-b border-white/10 px-5 py-4">
           <div className="text-sm font-semibold text-[var(--ink)]">
             Properties
@@ -172,7 +172,7 @@ export default function NodeConfigPanel() {
   }
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-white/10 bg-[rgba(10,12,36,0.94)]">
+    <aside className="flex max-h-[45vh] w-full shrink-0 flex-col border-t border-white/10 md:h-full md:max-h-none md:w-80 md:border-l md:border-t-0 bg-[rgba(10,12,36,0.94)]">
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div className="min-w-0">
           <div className="c-eyebrow">

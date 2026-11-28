@@ -201,7 +201,7 @@ function BotEditorInner({
   }
 
   const iconBtn =
-    "hidden h-9 items-center gap-1.5 rounded-full border border-white/12 px-3 text-xs text-[var(--c-dim)] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40 sm:inline-flex";
+    "inline-flex h-9 items-center gap-1.5 rounded-full border border-white/12 px-3 text-xs text-[var(--c-dim)] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40";
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-4.25rem)] w-full max-w-[1600px] flex-col px-3 pb-3 pt-3">
@@ -255,8 +255,8 @@ function BotEditorInner({
         </div>
       </div>
 
-      <div className="c-panel mt-3 flex min-h-0 flex-1 overflow-hidden !rounded-2xl">
-        <div className="flex-1 min-w-0">
+      <div className="c-panel mt-3 flex min-h-0 flex-1 flex-col overflow-hidden !rounded-2xl md:flex-row">
+        <div className="min-h-[55vh] min-w-0 flex-1 md:min-h-0">
           <WorkflowCanvas />
         </div>
         <NodeConfigPanel />
