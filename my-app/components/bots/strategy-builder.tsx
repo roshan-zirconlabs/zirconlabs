@@ -132,6 +132,9 @@ export default function StrategyBuilder({ botId, onSaved }: { botId: string; onS
   const alertDriven = spec.source === "webhook";
   const usesAverages = !alertDriven && spec.rule === "sma-cross";
   const sentence = useMemo(() => {
+    if (spec.source === "webhook") {
+      return `When your TradingView alert says buy or sell, stake $${spec.stakeUsd} on UP or DOWN in the ${spec.asset} ${spec.timeframe} up/down market, never paying more than ${Math.round(spec.maxPrice * 100)}¢ a share, at most once per market window.`;
+    }
     const rule = RULES.find(r => r.id === spec.rule);
     return `${CADENCE[spec.timeframe]}, check ${spec.asset} and — using “${rule?.label ?? spec.rule}” — stake $${spec.stakeUsd} on the ${spec.asset} ${spec.timeframe} up/down market, never paying more than ${Math.round(spec.maxPrice * 100)}¢ a share.`;
   }, [spec]);
@@ -158,6 +161,7 @@ export default function StrategyBuilder({ botId, onSaved }: { botId: string; onS
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "The strategy could not be saved.");
       setDirty(false); setSaved(true);
+      setAlertUrl(json.alertUrl ?? null);
       // A 200 with an error means the strategy saved with a warning.
       if (json.error) setError(json.error);
       onSaved?.(wasActive);
@@ -324,7 +328,7 @@ export default function StrategyBuilder({ botId, onSaved }: { botId: string; onS
                 </p>
               </>
             ) : (
-              <p className="mt-2 text-xs text-[var(--c-dim)]">Save this strategy and turn the bot on. Your alert URL appears here once it is published.</p>
+              <p className="mt-2 text-xs text-[var(--c-dim)]">Save this strategy to get your alert URL. Alerts are acted on once the bot is turned on.</p>
             )}
           </div>
         )}

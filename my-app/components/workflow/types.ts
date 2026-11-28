@@ -2,7 +2,7 @@ import type { Edge, Node } from "@xyflow/react";
 
 export type WorkflowNodeKind = "trigger" | "action" | "add";
 
-export type WorkflowTriggerType = "Manual" | "Schedule" | "Webhook";
+export type WorkflowTriggerType = "Schedule" | "Webhook";
 
 export type NodeStatus = "idle" | "running" | "success" | "error";
 

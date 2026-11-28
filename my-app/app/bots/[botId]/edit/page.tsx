@@ -64,6 +64,15 @@ function BotEditorInner({
   const [name, setName] = useAtom(workflowNameAtom);
 
   const [loading, setLoading] = useState(true);
+  const alertDriven = nodes.some((n) => n.type === "trigger" && n.data?.config?.triggerType === "Webhook");
+
+  // Leaving with unsaved edits asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [running, setRunning] = useState(false);
   const [botStatus, setBotStatus] = useState("INACTIVE");
 
@@ -116,12 +125,14 @@ function BotEditorInner({
       // A canvas that contains a Polymarket "Place order" block IS a strategy:
       // save it through the same route the guided builder uses, so it becomes
       // the bot's strategy (paper or live).
-      const spec = strategyFromCanvas(nodes);
-      const res = spec
+      const fromCanvas = strategyFromCanvas(nodes);
+      // An invalid Place order block is reported, never saved and dropped.
+      if (fromCanvas?.error) throw new Error(fromCanvas.error);
+      const res = fromCanvas?.spec
         ? await fetch(`/api/bots/${botId}/strategy`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ...spec, name }),
+            body: JSON.stringify({ ...fromCanvas.spec, name }),
           })
         : await fetch(`/api/bots/${botId}/workflow`, {
             method: "PATCH",
@@ -133,12 +144,12 @@ function BotEditorInner({
         throw new Error(err?.error || err?.message || "Save failed");
       }
       setDirty(false);
-      toast({ variant: "success", title: "Workflow saved" });
+      toast({ variant: "success", title: fromCanvas?.spec ? "Strategy saved" : "Draft saved", description: fromCanvas?.spec ? undefined : "Add a Place order block to turn this draft into a bot that can run." });
     } catch (e) {
       toast({
         variant: "error",
-        title: "Save failed",
-        description: String(e),
+        title: "Not saved",
+        description: e instanceof Error ? e.message : String(e),
       });
     } finally {
       setSaving(false);
@@ -159,7 +170,7 @@ function BotEditorInner({
       toast({
         variant: "error",
         title: "Run failed",
-        description: String(e),
+        description: e instanceof Error ? e.message : String(e),
       });
     } finally {
       setRunning(false);
@@ -226,7 +237,7 @@ function BotEditorInner({
           <Link href="/markets" target="_blank" className={iconBtn}>
             Markets <ExternalLink className="h-3 w-3" />
           </Link>
-          <button onClick={runOnce} disabled={dirty || running || botStatus !== "ACTIVE"} title={dirty ? "Save first" : botStatus !== "ACTIVE" ? "Turn the bot on first" : "Evaluate the bot once now"} className={iconBtn}>
+          <button onClick={runOnce} disabled={dirty || running || botStatus !== "ACTIVE" || alertDriven} title={alertDriven ? "Alert bots run when your TradingView alert arrives" : dirty ? "Save first" : botStatus !== "ACTIVE" ? "Turn the bot on first" : "Evaluate the bot once now"} className={iconBtn}>
             {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
             Test run
           </button>

@@ -2,11 +2,11 @@ const ITEMS = [
   "Crypto 15-minute windows",
   "Hourly and daily markets",
   "TradingView alerts",
-  "RSI · MACD · EMA crossovers",
+  "Trend, reversal and moving-average rules",
   "Visual node editor",
   "Paper trading on live books",
-  "Backtests on real history",
-  "Self-custody Deposit Wallet",
+  "Backtests on your own price history",
+  "Your own trading wallet, withdraw anytime",
 ];
 
 function Row({ hidden }: { hidden?: boolean }) {

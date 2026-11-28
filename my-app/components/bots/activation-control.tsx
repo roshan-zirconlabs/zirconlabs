@@ -2,6 +2,7 @@
 
 import { Loader2, Pause, UploadCloud } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
 import Button from "@/components/ui/button";
 import { activationAction } from "@/lib/bot-activation";
 
@@ -16,6 +17,7 @@ type Props = {
 export default function ActivationControl({ botId, status, disabled = false, onChanged, compact = false }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planLimited, setPlanLimited] = useState(false);
   const action = activationAction(status);
 
   async function toggle() {
@@ -23,6 +25,7 @@ export default function ActivationControl({ botId, status, disabled = false, onC
     if (action.active && !window.confirm("Turn this bot on? In real-money mode it places orders from your trading wallet, within the limits you set.")) return;
     setBusy(true);
     setError(null);
+    setPlanLimited(false);
     try {
       const response = await fetch(`/api/bots/${botId}/activate`, {
         method: "POST",
@@ -30,7 +33,10 @@ export default function ActivationControl({ botId, status, disabled = false, onC
         body: JSON.stringify({ active: action.active }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || "This bot could not be updated.");
+      if (!response.ok) {
+        setPlanLimited(body.code === "PLAN_LIMIT");
+        throw new Error(body.error || "This bot could not be updated.");
+      }
       onChanged?.({ status: body.status, webhookUrl: body.webhookUrl ?? null });
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "This bot could not be updated.");
@@ -53,7 +59,11 @@ export default function ActivationControl({ botId, status, disabled = false, onC
         {busy ? "Updating…" : action.label}
       </Button>
       {!compact ? <p className="text-xs text-slate-500">{disabled ? "Save a strategy before turning this bot on." : action.description}</p> : null}
-      {error ? <p role="alert" className="max-w-sm text-xs leading-5 text-rose-700">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="max-w-sm text-xs leading-5 text-rose-700">
+          {error}{planLimited ? <> <Link href="/billing" className="underline">See plans</Link></> : null}
+        </p>
+      ) : null}
     </div>
   );
 }

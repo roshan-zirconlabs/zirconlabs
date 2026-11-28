@@ -51,9 +51,12 @@ export default function BillingPage() {
       const res = await fetch("/api/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Something went wrong.");
+      const before = data?.payments.find(p => p.status === "PENDING");
       client.setQueryData(["billing"], json);
-      if (body.action === "check" && !json.payments.some((p: Billing["payments"][number]) => p.status === "PENDING")) {
-        toast({ variant: "success", title: "Payment received", description: "Your plan is active." });
+      if (body.action === "check" && before) {
+        const after = (json as Billing).payments.find(p => p.id === before.id);
+        if (after?.status === "PAID") toast({ variant: "success", title: "Payment received", description: "Your plan is active." });
+        else toast({ title: "No matching transfer yet", description: "It is picked up automatically about a minute after it confirms on Polygon." });
       }
     } catch (error) {
       toast({ variant: "error", title: error instanceof Error ? error.message : "Something went wrong." });
@@ -77,6 +80,16 @@ export default function BillingPage() {
         description={`Plans differ only in how many bots run at once. Pay in USDC on Polygon; each payment covers ${PERIOD_DAYS} days and its transaction is your receipt.`}
       />
 
+      {billing.isLoading && <div className="c-skeleton mb-6 h-5 w-72" />}
+      {billing.isError && (
+        <div role="alert" className="c-panel mb-6 flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+          <span className="text-[var(--c-dim)]">Your plan could not be loaded right now.</span>
+          <button type="button" onClick={() => void billing.refetch()} className="c-btn-ghost c-btn-sm">Retry</button>
+        </div>
+      )}
+      {data && data.plan !== "FREE" && data.currentPeriodEnd && (
+        <p className="mb-2 text-xs text-[var(--c-faint)]">Switching plans keeps the value of your paid days left: it is converted into time on the new plan.</p>
+      )}
       {data && (
         <p className="mb-6 text-sm text-[var(--c-dim)]">
           You are on <span className="font-medium text-white">{PLANS[data.plan].name}</span> · {data.runningBots} of {data.activeBotLimit} bot{data.activeBotLimit === 1 ? "" : "s"} running
@@ -92,7 +105,7 @@ export default function BillingPage() {
           </div>
           <ol className="mt-4 space-y-4 text-sm text-[var(--c-dim)]">
             <li>
-              1. Send <span className="font-semibold text-white">exactly {open.amount}</span> USDC, USDC.e or pUSD on <span className="text-white">Polygon</span>. The extra cents identify your payment.
+              1. Send <span className="font-semibold text-white">exactly {open.amount}</span> {data.acceptedTokens.map(t => t.symbol).join(", ").replace(/, ([^,]*)$/, " or $1")} on <span className="text-white">Polygon</span>. The extra cents identify your payment.
               <button type="button" onClick={() => copy(open.amount, "amount")} className="c-btn-ghost c-btn-sm ml-2 inline-flex">
                 {copied === "amount" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} Copy amount
               </button>

@@ -43,7 +43,7 @@ export async function GET(
     return NextResponse.json(decorateBot(bot, req.nextUrl.origin));
   } catch (err: unknown) {
     console.error("GET /api/bots/[botId] error:", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to fetch bot" }, { status: 500 });
+    return NextResponse.json({ error: "This bot could not be loaded right now." }, { status: 500 });
   }
 }
 
@@ -73,6 +73,6 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
     console.error("DELETE /api/bots/[botId] error:", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete bot" }, { status: 500 });
+    return NextResponse.json({ error: "This bot could not be deleted right now." }, { status: 500 });
   }
 }

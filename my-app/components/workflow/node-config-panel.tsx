@@ -158,7 +158,7 @@ export default function NodeConfigPanel() {
   let typeLabel = "";
 
   if (isTrigger) {
-    const t = (selected.data.config?.triggerType as string) ?? "Manual";
+    const t = (selected.data.config?.triggerType as string) ?? "Schedule";
     const def = findTrigger(t);
     fields = def?.fields ?? [];
     typeLabel = def?.label ?? t;
@@ -206,7 +206,7 @@ export default function NodeConfigPanel() {
         {isTrigger && (
           <Field label="Trigger type">
             <select
-              value={(selected.data.config?.triggerType as string) ?? "Manual"}
+              value={(selected.data.config?.triggerType as string) ?? "Schedule"}
               onChange={(e) => {
                 updateConfig("triggerType", e.target.value);
               }}

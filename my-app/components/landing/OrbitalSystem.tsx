@@ -19,7 +19,7 @@ const FEATURES = [
     orbit: 0, phase: 0.3, speed: 0.32, size: 34,
     surface: "radial-gradient(circle at 32% 28%, #ffe2d6, #ef8a66 45%, #6d2a2a 100%)",
     title: "Signals that never sleep",
-    body: "TradingView webhooks, indicator rules and price thresholds feed your bot the moment they fire — no tab left open, no alarm clock.",
+    body: "TradingView alerts and built-in rules drive your bot the moment they fire — no tab left open, no alarm clock.",
   },
   {
     name: "Node editor",
@@ -27,7 +27,7 @@ const FEATURES = [
     orbit: 0, phase: 3.4, speed: 0.32, size: 28,
     surface: "radial-gradient(circle at 32% 28%, #e3f7ff, #6fb6f0 45%, #1d3a7a 100%)",
     title: "Logic you can see",
-    body: "Triggers, conditions, sizing and exits are connected nodes on a canvas. Change a rule by moving a wire, not rewriting a script.",
+    body: "Trigger, rule and order are connected blocks on a canvas. Change a setting without rewriting a script.",
   },
   {
     name: "Backtests",
@@ -35,7 +35,7 @@ const FEATURES = [
     orbit: 1, phase: 1.2, speed: 0.22, size: 44, ring: true,
     surface: "radial-gradient(circle at 32% 28%, #f1e6ff, #9d7cf2 45%, #2d1d6b 100%)",
     title: "Rehearse on real history",
-    body: "Replay a strategy across past Polymarket windows and see its win rate and drawdown before a single dollar is at risk.",
+    body: "Upload past prices, replay a strategy and see its win rate and drawdown before a single dollar is at risk.",
   },
   {
     name: "Paper orbit",
@@ -51,7 +51,7 @@ const FEATURES = [
     orbit: 2, phase: 2.2, speed: 0.15, size: 50,
     surface: "radial-gradient(circle at 32% 28%, #fff1d6, #e8ac4e 40%, #b0602e 70%, #4a2418 100%)",
     title: "Your funds, your wallet",
-    body: "Capital sits in a Deposit Wallet you control — not ours. Sell a position or withdraw to your own address whenever you like.",
+    body: "Capital sits in a trading wallet created for you alone. Withdraw to your own address whenever you like.",
   },
   {
     name: "Analytics",

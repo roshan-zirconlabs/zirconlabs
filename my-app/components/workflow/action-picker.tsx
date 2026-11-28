@@ -10,7 +10,6 @@ type Category = "all" | ActionDef["category"];
 const CATEGORIES: { id: Category; label: string }[] = [
   { id: "all", label: "All" },
   { id: "polymarket", label: "Polymarket" },
-  { id: "logic", label: "Logic" },
 ];
 
 export default function ActionPicker({

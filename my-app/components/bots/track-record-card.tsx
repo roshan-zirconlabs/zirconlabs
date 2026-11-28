@@ -58,7 +58,7 @@ export default function TrackRecordCard({ botId }: { botId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => mutate.mutate(true)}
+              onClick={() => { if (window.confirm("Publish this bot to the public strategy feed? Its name and settled trades become visible to everyone.")) mutate.mutate(true); }}
               disabled={!canList || mutate.isPending}
               title={canList ? undefined : "Needs at least one resolved trade"}
               className="c-btn-primary c-btn-sm"

@@ -17,7 +17,7 @@ export type BotSummary = {
 
 export function describeBot(bot: BotSummary) {
   const s = bot.strategy;
-  if (!s) return "Custom workflow";
+  if (!s) return "Not set up yet";
   return [s.asset, s.timeframe, s.source === "webhook" ? "TradingView alert" : "Scheduled"].filter(Boolean).join(" · ");
 }
 

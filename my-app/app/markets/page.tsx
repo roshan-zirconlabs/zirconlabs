@@ -108,10 +108,11 @@ export default function MarketsPage() {
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((m) => {
-            const up = m.upPrice ?? 0.5;
-            const down = m.downPrice ?? 0.5;
-            const upPct = Math.round(up * 100);
-            const downPct = Math.round(down * 100);
+            // Missing prices show as "—", never as an invented 50¢.
+            const up = m.upPrice;
+            const down = m.downPrice;
+            const upPct = up == null ? null : Math.round(up * 100);
+            const downPct = down == null ? null : Math.round(down * 100);
             return (
               <li key={m.slug} className="c-panel c-panel-hover flex flex-col p-6">
                 <div className="flex items-center justify-between gap-2">
@@ -131,30 +132,32 @@ export default function MarketsPage() {
                       <span>Up</span>
                       <TrendingUp className="h-3.5 w-3.5" />
                     </div>
-                    <p className="c-serif mt-2 text-4xl leading-none text-white">{upPct}¢</p>
+                    <p className="c-serif mt-2 text-4xl leading-none text-white">{upPct == null ? "—" : `${upPct}¢`}</p>
                   </div>
                   <div className="rounded-2xl border border-rose-300/30 bg-rose-50 p-4">
                     <div className="flex items-center justify-between text-xs text-[var(--c-down)]">
                       <span>Down</span>
                       <TrendingDown className="h-3.5 w-3.5" />
                     </div>
-                    <p className="c-serif mt-2 text-4xl leading-none text-white">{downPct}¢</p>
+                    <p className="c-serif mt-2 text-4xl leading-none text-white">{downPct == null ? "—" : `${downPct}¢`}</p>
                   </div>
                 </div>
 
-                <div className="mt-4" aria-label={`Market odds: ${upPct}% up, ${downPct}% down`}>
-                  <div className="flex h-1.5 overflow-hidden rounded-full bg-[rgba(251,127,154,0.45)]">
-                    <div className="h-full rounded-full bg-gradient-to-r from-[#22c58b] to-[#5ee0a6]" style={{ width: `${upPct}%` }} />
+                {up != null && down != null && (
+                  <div className="mt-4" aria-label={`Ask prices: up ${upPct} cents, down ${downPct} cents`}>
+                    <div className="flex h-1.5 overflow-hidden rounded-full bg-[rgba(251,127,154,0.45)]">
+                      <div className="h-full rounded-full bg-gradient-to-r from-[#22c58b] to-[#5ee0a6]" style={{ width: `${Math.min(100, (up / (up + down)) * 100)}%` }} />
+                    </div>
+                    <div className="c-mono mt-1.5 flex justify-between text-[11px] text-[var(--c-faint)]">
+                      <span>Up ask {(up * 100).toFixed(1)}¢</span>
+                      <span>Down ask {(down * 100).toFixed(1)}¢</span>
+                    </div>
                   </div>
-                  <div className="c-mono mt-1.5 flex justify-between text-[11px] text-[var(--c-faint)]">
-                    <span>{(up * 100).toFixed(1)}% up</span>
-                    <span>{(down * 100).toFixed(1)}% down</span>
-                  </div>
-                </div>
+                )}
 
                 <div className="mt-6 flex items-center justify-between gap-2 border-t border-white/10 pt-5">
                   <a
-                    href={`https://polymarket.com/market/${m.slug}`}
+                    href={`https://polymarket.com/event/${m.slug}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 text-sm text-[var(--c-dim)] hover:text-white"

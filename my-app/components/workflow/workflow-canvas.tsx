@@ -46,7 +46,13 @@ function CanvasInner() {
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      setNodes((curr) => applyNodeChanges(changes, curr) as WorkflowNode[]);
+      setNodes((curr) => {
+        // The trigger and the "+" placeholders cannot be deleted from the
+        // keyboard; a bot always has exactly one trigger.
+        const locked = new Set(curr.filter((n) => n.type === "trigger" || n.type === "add").map((n) => n.id));
+        const allowed = changes.filter((c) => !(c.type === "remove" && locked.has(c.id)));
+        return applyNodeChanges(allowed, curr) as WorkflowNode[];
+      });
       const hasMove = changes.some(
         (c) => c.type === "position" || c.type === "remove",
       );

@@ -27,7 +27,8 @@ export default function WalletPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [configured, setConfigured] = useState(true);
   const [deposit, setDeposit] = useState<Deposit | null>(null);
-  const [balance, setBalance] = useState(0);
+  // null means the balance could not be read: never shown as $0.
+  const [balance, setBalance] = useState<number | null>(null);
   const [limit, setLimit] = useState("100");
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -47,7 +48,7 @@ export default function WalletPage() {
           request<Readiness>("/api/polymarket/readiness").catch(() => null),
         ]);
         if (d) setDeposit(d);
-        if (r) setBalance(Number(r.balance));
+        setBalance(r ? Number(r.balance) : null);
       }
       void client.invalidateQueries({ queryKey: ["wallet-summary"] });
     } catch (e) {
@@ -70,7 +71,9 @@ export default function WalletPage() {
   }
 
   async function saveLimit() {
-    setBusy("limit"); setError("");
+    // Only an actual change is saved; clicking in and out does nothing.
+    if (!account || Number(limit) === account.dailyLimitUsd) return;
+    setBusy("limit"); setError(""); setNotice("");
     try {
       await request("/api/wallet/account", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dailyLimitUsd: Number(limit) }) });
       setNotice("Daily limit saved.");
@@ -144,10 +147,10 @@ export default function WalletPage() {
               <div className="relative flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="c-eyebrow">Balance</p>
-                  <p className="c-serif mt-3 text-6xl leading-none tabular-nums text-white sm:text-7xl">${balance.toFixed(2)}</p>
+                  <p className="c-serif mt-3 text-6xl leading-none tabular-nums text-white sm:text-7xl">{balance == null ? "—" : `$${balance.toFixed(2)}`}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {balance > 0 ? <StatusBadge tone="active">Funded</StatusBadge> : <StatusBadge tone="paused">Needs funds</StatusBadge>}
+                  {balance == null ? <StatusBadge tone="paused">Balance unavailable</StatusBadge> : balance > 0 ? <StatusBadge tone="active">Funded</StatusBadge> : <StatusBadge tone="paused">Needs funds</StatusBadge>}
                   {account.liveEnabled ? <StatusBadge tone="live" pulse>Live trading on</StatusBadge> : <StatusBadge tone="practice">Live trading off</StatusBadge>}
                 </div>
               </div>
@@ -165,7 +168,7 @@ export default function WalletPage() {
                     </div>
                     <p className="mt-3 text-sm leading-relaxed text-[var(--c-dim)]">
                       Send USDC, ETH or most common tokens from {deposit.networks.map(n => n.chainName).join(", ")}.
-                      It converts automatically — same address either way. Minimum around ${Math.min(...deposit.networks.map(n => n.minUsd), 3)}.
+                      It converts automatically — same address either way. {deposit.networks.length > 0 && <>Minimum ${Math.max(...deposit.networks.map(n => n.minUsd))} on some networks.</>}
                     </p>
                     {deposit.transfers.length > 0 && (
                       <ul className="mt-4 divide-y divide-white/5 rounded-2xl border border-white/10">
@@ -200,7 +203,7 @@ export default function WalletPage() {
               {account.lastError && <p className="w-full text-sm text-rose-700">{account.lastError}</p>}
             </section>
 
-            <CashOut balance={balance} onChanged={() => void load()} />
+            <CashOut balance={balance ?? 0} onChanged={() => void load()} />
           </>
         )}
 

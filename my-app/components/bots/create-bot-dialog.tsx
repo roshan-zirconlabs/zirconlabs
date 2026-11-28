@@ -39,7 +39,7 @@ export default function CreateBotDialog({ open, onClose }: { open: boolean; onCl
       if (!res.ok) throw new Error(json.error || "The bot could not be created.");
       const id = json.id || json.bot?.id;
       await client.invalidateQueries({ queryKey: ["bots"] });
-      if (id) router.push(`/bots/${id}`);
+      if (id) router.push(`/bots/${id}/guided`);
       else onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The bot could not be created.");

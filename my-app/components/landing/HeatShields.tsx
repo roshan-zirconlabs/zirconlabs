@@ -122,7 +122,7 @@ export default function HeatShields() {
             <Copy
               kicker="04 · Your exit"
               title="Cash out any time."
-              body="Funds live in your own Deposit Wallet. Sell a position back to the book or withdraw whenever you want."
+              body="Funds live in a trading wallet created for you alone. Withdraw to your own address whenever you want."
             />
           </Card>
         </div>

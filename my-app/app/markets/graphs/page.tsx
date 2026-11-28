@@ -159,6 +159,8 @@ export default function MarketGraphsPage() {
         <section className="c-panel min-w-0 p-6">
           {chartError ? (
             <Notice tone="error">{chartError}</Notice>
+          ) : !selected && !loading ? (
+            <p className="py-24 text-center text-sm text-[var(--c-faint)]">No open market to chart right now. Markets rotate every window; check back shortly.</p>
           ) : !history ? (
             <Skeleton className="h-96" />
           ) : (

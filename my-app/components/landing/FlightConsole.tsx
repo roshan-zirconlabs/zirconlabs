@@ -22,7 +22,7 @@ const LINE = PRICES.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p).toF
 const AREA = `${LINE} L${W},${H} L0,${H} Z`;
 
 const EVENTS = [
-  { icon: Radio, time: "14:02:11", title: "Signal received", detail: "TradingView · RSI crossed under 30" },
+  { icon: Radio, time: "14:02:11", title: "Signal received", detail: "TradingView alert · buy" },
   { icon: ShieldCheck, time: "14:02:11", title: "Guards passed", detail: "1 of 1 window slot · ceiling 0.63" },
   { icon: Target, time: "14:02:13", title: "Order filled", detail: "120 shares of YES at 0.61" },
   { icon: Activity, time: "14:09:40", title: "Holding", detail: "Mark 0.70 · exit rule armed" },

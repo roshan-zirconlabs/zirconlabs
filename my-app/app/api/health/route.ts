@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { checkDatabase, checkDeploymentConfig } from "@/lib/deployment-health";
 import { probeAuthDatabase } from "@/lib/auth-database-probe";
@@ -34,5 +35,14 @@ export async function GET(request: Request) {
     }
   }
   const ok = missing.length === 0 && database.status === "ok" && !issues.some(i => i.code.startsWith("AUTH_") || i.code === "DATABASE_URL_INVALID" || i.code === "POLYMARKET_REGION_CLOSE_ONLY");
-  return NextResponse.json({ status: ok ? "healthy" : "unavailable", missing, issues, database, auth: { callbackUrl }, region, runner: { lastTickAt: runnerLastTickAt }, capabilities: { managedWallets, publicOrigin, polymarketLive }, checks: "Environment configuration, live auth database/schema query, runner heartbeat and Polymarket region. Google consent and funded trading are separate checks." }, { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  const headers = { "Cache-Control": "no-store" };
+  // The public answer is enough for an uptime monitor. Configuration details
+  // (which variables are missing, region, capabilities) need the cron secret.
+  const secret = process.env.CRON_SECRET?.trim();
+  const given = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "");
+  const detailed = Boolean(secret) && given.length === secret!.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret!));
+  if (!detailed) {
+    return NextResponse.json({ status: ok ? "healthy" : "unavailable", database: database.status, runner: { lastTickAt: runnerLastTickAt } }, { status: ok ? 200 : 503, headers });
+  }
+  return NextResponse.json({ status: ok ? "healthy" : "unavailable", missing, issues, database, auth: { callbackUrl }, region, runner: { lastTickAt: runnerLastTickAt }, capabilities: { managedWallets, publicOrigin, polymarketLive }, checks: "Environment configuration, live auth database/schema query, runner heartbeat and Polymarket region. Google consent and funded trading are separate checks." }, { status: ok ? 200 : 503, headers });
 }

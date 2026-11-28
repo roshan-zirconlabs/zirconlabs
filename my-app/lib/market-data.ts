@@ -5,6 +5,7 @@
  * Used by CLI scripts, cron jobs, and the Markets page.
  */
 
+import { windowStart } from "@/lib/runner/schedule";
 import {
   GAMMA_API_BASE,
   HOST as CLOB_API_BASE,
@@ -415,14 +416,14 @@ export async function getActiveBtcMarkets(): Promise<ActiveBtcMarket[]> {
   const fetchPromises: Promise<void>[] = [];
 
   for (const tf of timeframes) {
-    const slugGen = slugGenerators[tf];
-    const startGen = startTimeGenerators[tf];
     const duration = TIMEFRAME_DURATION[tf];
 
     for (let n = -lookahead[tf]; n <= lookback[tf]; n++) {
-      const startTs = startGen(n);
+      // Windows and slugs as Polymarket defines them (lib/runner/schedule.ts):
+      // {asset}-updown-{tf}-{start}, with 4h and 1d aligned to US Eastern.
+      const startTs = windowStart(tf, nowUtc - n * duration);
       const endTs = startTs + duration;
-      const slug = slugGen(startTs);
+      const slug = `btc-updown-${tf}-${startTs}`;
 
       fetchPromises.push(
         (async () => {

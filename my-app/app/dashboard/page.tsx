@@ -198,7 +198,7 @@ export default function DashboardPage() {
                     <ActivationControl
                       botId={b.id}
                       status={b.status}
-                     
+                      disabled={!b.strategy}
                       compact
                       onChanged={(next) => patchBot(b.id, next)}
                     />

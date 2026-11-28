@@ -34,7 +34,7 @@ export async function GET() {
         { status: 503 },
       );
     }
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to fetch bots" }, { status: 500 });
+    return NextResponse.json({ error: "Your bots could not be loaded right now. Try again in a moment." }, { status: 500 });
   }
 }
 
@@ -77,6 +77,6 @@ export async function POST(req: NextRequest) {
         { status: 503 },
       );
     }
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to create bot" }, { status: 500 });
+    return NextResponse.json({ error: "The bot could not be created right now. Try again in a moment." }, { status: 500 });
   }
 }

@@ -25,8 +25,14 @@ function isBlock(n: MinimalNode, integration: string, action: string): boolean {
   return c.integrationType === integration && c.actionType === action;
 }
 
-/** The canvas "Place order" block, if present, is the whole strategy. */
-export function strategyFromCanvas(nodes: MinimalNode[]): StrategySpec | null {
+export type CanvasStrategy = { spec: StrategySpec; error?: undefined } | { spec?: undefined; error: string };
+
+/**
+ * The canvas "Place order" block, if present, is the whole strategy. Returns
+ * null when there is no order block, and the first validation problem when
+ * its values are invalid, so the editor never saves something it then drops.
+ */
+export function strategyFromCanvas(nodes: MinimalNode[]): CanvasStrategy | null {
   const order = nodes.find((n) => isBlock(n, PLACE_ORDER.integration, PLACE_ORDER.action));
   if (!order) return null;
   const signal = nodes.find((n) => isBlock(n, READ_SIGNAL.integration, READ_SIGNAL.action));
@@ -48,13 +54,18 @@ export function strategyFromCanvas(nodes: MinimalNode[]): StrategySpec | null {
     asset: (sc.asset ?? oc.asset) as string,
     timeframe: (sc.timeframe ?? oc.timeframe) as string,
     rule: (sc.rule ?? oc.rule) as string,
-    stakeUsd: num(oc.stakeUsd, 10),
+    fastPeriod: num(sc.fastPeriod ?? oc.fastPeriod, 9),
+    slowPeriod: num(sc.slowPeriod ?? oc.slowPeriod, 21),
+    stakeUsd: num(oc.stakeUsd, NaN),
     maxPrice: num(oc.maxPrice, 0.55),
     mode: (oc.mode === "live" ? "live" : "paper") as StrategySpec["mode"],
   };
 
   const parsed = strategySpec.safeParse(candidate);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return { spec: parsed.data };
+  const issue = parsed.error.issues[0];
+  const field = issue?.path.join(".") || "Place order";
+  return { error: `Place order · ${field}: ${issue?.message ?? "check this value"}` };
 }
 
 /** Builds the friendly canvas graph a Polymarket strategy is edited through. */
@@ -97,6 +108,8 @@ export function canvasFromStrategy(spec: StrategySpec): {
         asset: spec.asset,
         timeframe: spec.timeframe,
         rule: spec.rule,
+        fastPeriod: spec.fastPeriod,
+        slowPeriod: spec.slowPeriod,
         stakeUsd: spec.stakeUsd,
         maxPrice: spec.maxPrice,
         mode: spec.mode,

@@ -10,7 +10,7 @@ export async function GET() {
     const markets = await getActiveBtcMarkets();
     return NextResponse.json({ markets });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return NextResponse.json({ markets: [], error: message }, { status: 502 });
+    console.error("GET /api/markets failed:", err);
+    return NextResponse.json({ markets: [], error: "Live markets could not be loaded right now. Try again shortly." }, { status: 502 });
   }
 }

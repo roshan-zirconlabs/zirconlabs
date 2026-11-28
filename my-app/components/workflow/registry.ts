@@ -31,7 +31,7 @@ export type FieldDef = {
 };
 
 export type TriggerDef = {
-  triggerType: "Manual" | "Schedule" | "Webhook";
+  triggerType: "Schedule" | "Webhook";
   label: string;
   description: string;
   iconName: "Play" | "Clock" | "Webhook";
@@ -63,35 +63,23 @@ const TIMEFRAME_OPTIONS = [
   { label: "1 day", value: "1d" },
 ];
 
+/**
+ * Only triggers the runner actually honours. A scheduled bot runs once per
+ * market window (the timeframe on its Place order block sets the cadence),
+ * and an alert bot runs when its TradingView alert arrives.
+ */
 export const TRIGGERS: TriggerDef[] = [
   {
-    triggerType: "Manual",
-    label: "Manual",
-    description: "Run the bot when you click the trigger URL.",
-    iconName: "Play",
+    triggerType: "Schedule",
+    label: "Market schedule",
+    description: "Runs once per market window, on the timeframe set in Place order.",
+    iconName: "Clock",
     fields: [],
   },
   {
-    triggerType: "Schedule",
-    label: "Schedule",
-    description: "Run on a cron schedule.",
-    iconName: "Clock",
-    fields: [
-      {
-        key: "scheduleCron",
-        label: "Cron expression",
-        kind: "cron",
-        placeholder: "*/5 * * * *",
-        description: "Standard 5-field cron (minute hour dom mon dow).",
-        required: true,
-        defaultValue: "*/5 * * * *",
-      },
-    ],
-  },
-  {
     triggerType: "Webhook",
-    label: "Webhook",
-    description: "POST to the bot's trigger URL to fire (e.g. a TradingView alert).",
+    label: "TradingView alert",
+    description: "Runs when your TradingView alert posts to this bot's alert URL.",
     iconName: "Webhook",
     fields: [],
   },
@@ -168,6 +156,20 @@ export const ACTIONS: ActionDef[] = [
         ],
       },
       {
+        key: "fastPeriod",
+        label: "Fast average (candles)",
+        kind: "number",
+        defaultValue: 9,
+        description: "Used by the moving-average crossover rule.",
+      },
+      {
+        key: "slowPeriod",
+        label: "Slow average (candles)",
+        kind: "number",
+        defaultValue: 21,
+        description: "Must be longer than the fast average.",
+      },
+      {
         key: "stakeUsd",
         label: "Stake (USDC)",
         kind: "number",
@@ -198,25 +200,6 @@ export const ACTIONS: ActionDef[] = [
     ],
   },
 
-  // ── Logic ──────────────────────────────────────────────────────────────
-  {
-    id: "logic/condition",
-    integrationType: "logic",
-    actionType: "condition",
-    label: "Condition",
-    description: "Branch on a boolean expression.",
-    category: "logic",
-    source: "polytrade",
-    fields: [
-      {
-        key: "expression",
-        label: "Expression",
-        kind: "text",
-        placeholder: "input.signal === 'BUY'",
-        required: true,
-      },
-    ],
-  },
 ];
 
 export function findAction(id: string): ActionDef | undefined {

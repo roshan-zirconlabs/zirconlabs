@@ -13,7 +13,7 @@ export const TriggerNode = memo(function TriggerNode({
   selected,
 }: TriggerNodeProps) {
   if (!data) return null;
-  const triggerType = (data.config?.triggerType as string) || "Manual";
+  const triggerType = (data.config?.triggerType as string) || "Schedule";
   const Icon = TRIGGER_ICONS[triggerType] ?? TRIGGER_ICONS.Manual;
   const title = data.label || triggerType;
 

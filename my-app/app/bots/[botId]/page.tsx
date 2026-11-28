@@ -51,7 +51,8 @@ export default function BotDetailPage({ params }: { params: Promise<{ botId: str
     retry: false,
     queryFn: async (): Promise<BotResponse> => {
       const res = await fetch(`/api/bots/${botId}`);
-      if (!res.ok) throw new Error("Bot not found");
+      if (res.status === 404) throw Object.assign(new Error("Bot not found"), { notFound: true });
+      if (!res.ok) throw new Error("This bot could not be loaded right now.");
       return res.json();
     },
   });
@@ -59,8 +60,9 @@ export default function BotDetailPage({ params }: { params: Promise<{ botId: str
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/auth/sign-in");
-    else if (query.isError) router.push("/bots");
-  }, [status, query.isError, router]);
+    // Only a missing bot leaves the page; an outage shows an error with retry.
+    else if (query.isError && (query.error as { notFound?: boolean }).notFound) router.push("/bots");
+  }, [status, query.isError, query.error, router]);
 
   async function deleteBot() {
     if (!confirm("Delete this bot and its history?")) return;
@@ -68,13 +70,34 @@ export default function BotDetailPage({ params }: { params: Promise<{ botId: str
     if (res.ok) {
       await client.invalidateQueries({ queryKey: ["bots"] });
       router.push("/bots");
+    } else {
+      window.alert("This bot could not be deleted right now. Try again in a moment.");
     }
+  }
+
+  async function regenerate() {
+    if (!confirm("Get a new alert URL? The current one stops working immediately, so update your TradingView alert afterwards.")) return;
+    const res = await fetch(`/api/bots/${botId}/alert-url`, { method: "POST" });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json.webhookUrl) setPatch((current) => ({ ...current, webhookUrl: json.webhookUrl }));
+    else window.alert("A new URL could not be created right now. Your current URL still works.");
   }
 
   function copy(text: string) {
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  if (!bot && query.isError && !(query.error as { notFound?: boolean }).notFound) {
+    return (
+      <PageShell>
+        <div role="alert" className="c-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm">
+          <span className="text-[var(--c-dim)]">This bot could not be loaded right now. Your bot keeps running; only this page is affected.</span>
+          <button type="button" onClick={() => void query.refetch()} className="c-btn-ghost c-btn-sm">Retry</button>
+        </div>
+      </PageShell>
+    );
   }
 
   if (!bot) {
@@ -161,6 +184,11 @@ export default function BotDetailPage({ params }: { params: Promise<{ botId: str
               <button type="button" onClick={() => copy(webhookUrl)} className="c-btn-ghost">
                 {copied ? <Check className="h-4 w-4 text-[var(--c-up)]" /> : <Copy className="h-4 w-4" />}
                 {copied ? "Copied" : "Copy"}
+              </button>
+            )}
+            {webhookUrl && (
+              <button type="button" onClick={() => void regenerate()} className="c-btn-ghost" title="Stop the current URL working and get a new one">
+                New URL
               </button>
             )}
           </div>

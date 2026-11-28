@@ -66,8 +66,8 @@ export default function LaunchWindow() {
               Launch your first bot
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link href="/bots" className="c-btn-ghost w-full sm:w-auto">
-              Explore example bots
+            <Link href="/strategies" className="c-btn-ghost w-full sm:w-auto">
+              See published strategies
             </Link>
           </div>
         </div>

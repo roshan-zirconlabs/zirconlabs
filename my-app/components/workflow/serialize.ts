@@ -130,7 +130,7 @@ export function seedEmptyGraph(): {
           label: "",
           description: "",
           status: "idle",
-          config: { triggerType: "Manual" },
+          config: { triggerType: "Schedule" },
         },
       },
       {

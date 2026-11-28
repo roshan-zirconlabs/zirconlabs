@@ -9,14 +9,14 @@ const STEPS = [
     code: "T–3",
     icon: Radio,
     title: "Chart the signal",
-    body: "Choose what wakes your bot up: a TradingView alert, an indicator crossing, or a price threshold on any Polymarket window.",
-    tag: "Webhooks · RSI · MACD · EMA",
+    body: "Choose what wakes your bot up: your own TradingView alert, or a built-in rule checked on every Polymarket window.",
+    tag: "TradingView alerts · trend · reversal · moving averages",
   },
   {
     code: "T–2",
     icon: Workflow,
     title: "Plot the trajectory",
-    body: "Wire entries, sizing and exits together on a visual canvas. Every decision is a node you can see — no code, no contracts.",
+    body: "Set the market, rule, stake and price cap on a visual canvas or in a few guided steps. No code, no contracts.",
     tag: "Node editor",
   },
   {

@@ -61,7 +61,7 @@ export default function GuidedSetupPage({ params }: { params: Promise<{ botId: s
         eyebrow="Guided setup"
         title="Plot the"
         accent="trajectory."
-        description="Five quick choices define what this bot does. You can change any of them later."
+        description="A few quick choices define what this bot does. You can change any of them later."
         actions={
           <>
             <Link href={`/bots/${botId}/edit`} className="c-btn-ghost c-btn-sm">
