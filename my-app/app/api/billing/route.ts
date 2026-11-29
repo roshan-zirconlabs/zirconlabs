@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   const parsed = action.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose a plan." }, { status: 400, headers });
   try {
-    if (parsed.data.action === "invoice") await openInvoice(session.user.id, parsed.data.plan);
+    if (parsed.data.action === "invoice") await openInvoice(session.user.id, parsed.data.plan, session.user.email);
     else await scanPayments();
   } catch (error) {
     if (error instanceof BillingNotConfiguredError) return NextResponse.json({ error: error.message }, { status: 503, headers });

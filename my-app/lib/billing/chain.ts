@@ -78,8 +78,12 @@ export function formatUnits(units: string): string {
 }
 
 /** Price in token units; prices are whole cents. */
-function priceUnits(plan: Exclude<PlanId, "FREE">): bigint {
-  return BigInt(Math.round(PLANS[plan].priceUsd * 100)) * BigInt(10_000);
+function priceUnits(plan: Exclude<PlanId, "FREE">, email?: string | null): bigint {
+  // Accounts listed in BILLING_TEST_EMAILS pay $1 for any plan, so the whole
+  // payment path can be tested on mainnet cheaply. Nobody else is affected.
+  const testers = (process.env.BILLING_TEST_EMAILS ?? "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
+  const usd = email && testers.includes(email.toLowerCase()) ? 1 : PLANS[plan].priceUsd;
+  return BigInt(Math.round(usd * 100)) * BigInt(10_000);
 }
 
 /**
@@ -87,7 +91,7 @@ function priceUnits(plan: Exclude<PlanId, "FREE">): bigint {
  * amount no other live invoice uses. A user has one open invoice at a time:
  * asking for another plan replaces it.
  */
-export async function openInvoice(userId: string, plan: Exclude<PlanId, "FREE">) {
+export async function openInvoice(userId: string, plan: Exclude<PlanId, "FREE">, email?: string | null) {
   treasuryAddress();
   const now = new Date();
   const open = await prisma.payment.findFirst({
@@ -109,7 +113,7 @@ export async function openInvoice(userId: string, plan: Exclude<PlanId, "FREE">)
     });
   }
 
-  const base = priceUnits(plan);
+  const base = priceUnits(plan, email);
   for (let attempt = 0; attempt < 30; attempt += 1) {
     // 1-99 cents on top of the price tells live invoices apart.
     const amountUnits = (base + BigInt(crypto.randomInt(1, 100)) * BigInt(10_000)).toString();
